@@ -27,6 +27,31 @@ describe("ApiClient status reorder", () => {
   });
 });
 
+describe("ApiClient expected auth statuses", () => {
+  it("logs expected auth failures at debug instead of error", async () => {
+    const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+    const json = (body: unknown, status: number) =>
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { "Content-Type": "application/json" },
+      });
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json({ error: "missing authorization" }, 401))
+      .mockResolvedValueOnce(json({ error: "please wait before requesting another code" }, 429))
+      .mockResolvedValueOnce(json({ error: "invalid or expired code" }, 400));
+    vi.stubGlobal("fetch", fetchMock);
+    const client = new ApiClient("https://api.example.test", { logger });
+
+    await expect(client.getMe()).rejects.toMatchObject({ status: 401 });
+    await expect(client.sendCode("user@example.test")).rejects.toMatchObject({ status: 429 });
+    await expect(client.verifyCode("user@example.test", "000000")).rejects.toMatchObject({ status: 400 });
+
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(logger.debug).toHaveBeenCalledTimes(3);
+  });
+});
+
 describe("ApiClient agent conversation-starter compatibility", () => {
   const prompt = {
     label: "Review a PR",
