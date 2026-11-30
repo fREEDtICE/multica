@@ -74,10 +74,26 @@ func NewStore(statePath string) (*Store, error) {
 		return nil, err
 	}
 	for _, node := range nodes {
+		node.normalize()
 		s.byID[node.ID] = node
 		s.byToken[node.ClientToken] = node.ID
 	}
 	return s, nil
+}
+
+// normalize keeps the node JSON contract stable. The web client parses these
+// collections as maps and arrays, so a nil value must serialize as {} / []
+// instead of null; a null field otherwise fails the whole list response.
+func (n *Node) normalize() {
+	if n.Tags == nil {
+		n.Tags = map[string]string{}
+	}
+	if n.Metadata == nil {
+		n.Metadata = map[string]any{}
+	}
+	if n.Events == nil {
+		n.Events = []NodeEvent{}
+	}
 }
 
 func (s *Store) add(node *Node) {
@@ -113,6 +129,7 @@ func (s *Store) Create(node *Node) *Node {
 		}
 	}
 	now := time.Now().UTC()
+	node.normalize()
 	node.CreatedAt, node.UpdatedAt = now, now
 	s.add(node)
 	s.persistLocked()

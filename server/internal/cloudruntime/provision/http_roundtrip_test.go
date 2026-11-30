@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -82,6 +83,21 @@ func TestNodeContractOverHTTP(t *testing.T) {
 				t.Fatalf("retry opened a second instance: %d", handle.Launches())
 			}
 
+			// Collection fields must stay non-null on both the create response
+			// and the list: the web client parses tags/metadata as objects and
+			// events as an array, and one null field drops the whole list.
+			assertNodeCollections(t, "create", node)
+			listResp, err := http.Get(server.URL + "/api/v1/nodes")
+			if err != nil {
+				t.Fatalf("http list: %v", err)
+			}
+			defer listResp.Body.Close()
+			var listed []map[string]any
+			if err := json.NewDecoder(listResp.Body).Decode(&listed); err != nil || len(listed) != 1 {
+				t.Fatalf("list decode: err=%v nodes=%v", err, listed)
+			}
+			assertNodeCollections(t, "list", listed[0])
+
 			// Authorization fault maps to HTTP 403 and bills nothing new.
 			handle.SetAuthFailure(true)
 			if status, body := post(map[string]any{"provider": providerName, "name": "denied-http"}); status != http.StatusForbidden {
@@ -90,4 +106,43 @@ func TestNodeContractOverHTTP(t *testing.T) {
 			handle.SetAuthFailure(false)
 		})
 	}
+}
+
+func assertNodeCollections(t *testing.T, where string, node map[string]any) {
+	t.Helper()
+	for _, field := range []string{"tags", "metadata"} {
+		if _, ok := node[field].(map[string]any); !ok {
+			t.Fatalf("%s: %s must serialize as an object, got %#v", where, field, node[field])
+		}
+	}
+	if _, ok := node["events"].([]any); !ok {
+		t.Fatalf("%s: events must serialize as an array, got %#v", where, node["events"])
+	}
+}
+
+// TestNodeListNormalizesLegacyNullCollections covers state written before the
+// collections were normalized: an existing nodes.json with null fields must
+// still serve the list contract the web client parses.
+func TestNodeListNormalizesLegacyNullCollections(t *testing.T) {
+	statePath := filepath.Join(t.TempDir(), "nodes.json")
+	legacy := `[{"id":"crn-legacy","owner_id":"u1","instance_id":"i-legacy",` +
+		`"region":"us-east-1","instance_type":"t3.micro","image_id":"ami-1",` +
+		`"subnet_id":"subnet-1","name":"legacy","status":"running","client_token":"tok-legacy",` +
+		`"user_data_sha256":"","lease_sha256":"","tags":null,"metadata":null,"events":null,` +
+		`"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}]`
+	if err := os.WriteFile(statePath, []byte(legacy), 0o600); err != nil {
+		t.Fatalf("write legacy state: %v", err)
+	}
+	cloud := newFakeCloud(ProviderAWS)
+	p := newTestProvisionerWithCloud(t, ProviderAWS, cloud, statePath)
+
+	status, raw := doRawBytes(t, p, http.MethodGet, "/api/v1/nodes", nil)
+	if status != http.StatusOK {
+		t.Fatalf("node list status = %d", status)
+	}
+	var listed []map[string]any
+	if err := json.Unmarshal(raw, &listed); err != nil || len(listed) != 1 {
+		t.Fatalf("list decode: err=%v raw=%s", err, string(raw))
+	}
+	assertNodeCollections(t, "legacy list", listed[0])
 }

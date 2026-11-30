@@ -1714,6 +1714,38 @@ describe("ApiClient", () => {
     ).resolves.toMatchObject({ id: "", status: "" });
   });
 
+  it("keeps Cloud Runtime nodes whose collection fields are null", async () => {
+    const node = {
+      id: "crn-null",
+      owner_id: "user-1",
+      instance_id: "i-1",
+      region: "us-east-1",
+      instance_type: "t3.micro",
+      image_id: "ami-1",
+      subnet_id: "subnet-1",
+      name: "legacy",
+      status: "running",
+      tags: null,
+      metadata: null,
+      events: null,
+      created_at: "2026-05-21T08:30:00Z",
+      updated_at: "2026-05-21T08:30:00Z",
+    };
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(JSON.stringify([node]), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const client = new ApiClient("https://api.example.test");
+
+    await expect(client.listCloudRuntimeNodes()).resolves.toMatchObject([
+      { id: "crn-null", tags: {}, metadata: {}, events: [] },
+    ]);
+  });
+
   it("deleteCloudRuntimeNode sends DELETE with JSON body containing instance id", async () => {
     const fetchMock = vi.fn().mockResolvedValueOnce(
       new Response(null, { status: 204 }),

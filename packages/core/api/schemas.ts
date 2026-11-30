@@ -2227,10 +2227,12 @@ export const CloudRuntimeNodeSchema = z.object({
   status: z.string(),
   // Administrator-facing phase: provisioning → connecting → ready.
   stage: z.string().default(""),
-  tags: z.record(z.string(), z.string()).default({}),
-  metadata: z.record(z.string(), z.unknown()).default({}),
+  // Null-tolerant: a nil Go map/slice serializes as null, and one null field
+  // must not discard the whole node list.
+  tags: z.record(z.string(), z.string()).nullish().transform((value) => value ?? {}),
+  metadata: z.record(z.string(), z.unknown()).nullish().transform((value) => value ?? {}),
   error: CloudRuntimeDriverErrorSchema.nullable().optional(),
-  events: z.array(CloudRuntimeNodeEventSchema).default([]),
+  events: z.array(CloudRuntimeNodeEventSchema).nullish().transform((value) => value ?? []),
   created_at: z.string(),
   updated_at: z.string(),
 }).loose();

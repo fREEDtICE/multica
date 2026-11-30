@@ -294,6 +294,29 @@ func TestRouteBDefaultRuntime(t *testing.T) {
 	}
 }
 
+// TestRouteBDefaultClearedWhenRuntimeStops: stopping the default runtime must
+// clear the pointer so new agents are not preselected onto a dead runtime.
+func TestRouteBDefaultClearedWhenRuntimeStops(t *testing.T) {
+	p, _, _ := newRouteBProvisioner(t, ProviderAWS)
+	accountID := VerifyFakeAccount(t, p, ProviderAWS)
+	_, node := doRaw(t, p, http.MethodPost, "/api/v1/nodes",
+		map[string]any{"provider": ProviderAWS, "account_id": accountID, "name": "default-then-stop"}, nil)
+	nodeID, _ := node["id"].(string)
+	if status, _ := doRaw(t, p, http.MethodPut, "/api/v1/default-runtime",
+		map[string]string{"node_id": nodeID}, nil); status != http.StatusOK {
+		t.Fatalf("ready node must be settable as default, got %d", status)
+	}
+
+	if status, body := doRaw(t, p, http.MethodPost, "/api/v1/nodes/stop",
+		map[string]string{"id": nodeID}, nil); status != http.StatusOK {
+		t.Fatalf("stop failed: %d %v", status, body)
+	}
+	_, current := doRaw(t, p, http.MethodGet, "/api/v1/default-runtime", nil, nil)
+	if current["node_id"] != "" {
+		t.Fatalf("default runtime still points at a stopped node: %v", current)
+	}
+}
+
 // TestRouteBCancelReclaimsInFlightLaunch proves cancelling a stalled launch
 // terminates the half-open instance and records the reclamation result.
 func TestRouteBCancelReclaimsInFlightLaunch(t *testing.T) {

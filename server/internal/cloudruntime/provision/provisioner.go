@@ -470,6 +470,7 @@ func (p *LocalProvisioner) stopNode(ctx context.Context, body []byte) (*cloudrun
 	if errResp != nil {
 		return errResp, nil
 	}
+	p.clearDefaultIfNode(node.ID)
 	if err := provider.TerminateInstance(ctx, node.InstanceID); err != nil {
 		return p.markCleanupRequired(node, err)
 	}
@@ -487,6 +488,7 @@ func (p *LocalProvisioner) cancelNode(ctx context.Context, body []byte) (*cloudr
 	if errResp != nil {
 		return errResp, nil
 	}
+	p.clearDefaultIfNode(node.ID)
 	if node.InstanceID != "" && node.Status != StatusTerminated {
 		if err := provider.TerminateInstance(ctx, node.InstanceID); err != nil {
 			return p.markCleanupRequired(node, err)
@@ -504,6 +506,7 @@ func (p *LocalProvisioner) deleteNode(ctx context.Context, body []byte) (*cloudr
 	if errResp != nil {
 		return errResp, nil
 	}
+	p.clearDefaultIfNode(node.ID)
 	if node.Status != StatusTerminated {
 		if err := provider.TerminateInstance(ctx, node.InstanceID); err != nil {
 			return p.markCleanupRequired(node, err)
@@ -672,6 +675,14 @@ func (p *LocalProvisioner) setDefaultRuntime(body []byte) (*cloudruntime.Respons
 	}
 	p.accounts.SetDefaultNode(ref.NodeID)
 	return p.json(http.StatusOK, map[string]string{"node_id": ref.NodeID})
+}
+
+// clearDefaultIfNode drops the workspace default once the runtime it points at
+// stops or is removed, so new agents are never preselected onto a dead runtime.
+func (p *LocalProvisioner) clearDefaultIfNode(id string) {
+	if p.accounts.DefaultNode() == id {
+		p.accounts.SetDefaultNode("")
+	}
 }
 
 func (p *LocalProvisioner) driverError(err error) (*cloudruntime.Response, error) {
