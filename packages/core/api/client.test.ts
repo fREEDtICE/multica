@@ -27,6 +27,31 @@ describe("ApiClient status reorder", () => {
   });
 });
 
+describe("ApiClient expected auth statuses", () => {
+  it("logs expected auth failures at debug instead of error", async () => {
+    const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+    const json = (body: unknown, status: number) =>
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { "Content-Type": "application/json" },
+      });
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json({ error: "missing authorization" }, 401))
+      .mockResolvedValueOnce(json({ error: "please wait before requesting another code" }, 429))
+      .mockResolvedValueOnce(json({ error: "invalid or expired code" }, 400));
+    vi.stubGlobal("fetch", fetchMock);
+    const client = new ApiClient("https://api.example.test", { logger });
+
+    await expect(client.getMe()).rejects.toMatchObject({ status: 401 });
+    await expect(client.sendCode("user@example.test")).rejects.toMatchObject({ status: 429 });
+    await expect(client.verifyCode("user@example.test", "000000")).rejects.toMatchObject({ status: 400 });
+
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(logger.debug).toHaveBeenCalledTimes(3);
+  });
+});
+
 describe("ApiClient agent conversation-starter compatibility", () => {
   const prompt = {
     label: "Review a PR",
@@ -1714,6 +1739,38 @@ describe("ApiClient", () => {
     ).resolves.toMatchObject({ id: "", status: "" });
   });
 
+  it("keeps Cloud Runtime nodes whose collection fields are null", async () => {
+    const node = {
+      id: "crn-null",
+      owner_id: "user-1",
+      instance_id: "i-1",
+      region: "us-east-1",
+      instance_type: "t3.micro",
+      image_id: "ami-1",
+      subnet_id: "subnet-1",
+      name: "legacy",
+      status: "running",
+      tags: null,
+      metadata: null,
+      events: null,
+      created_at: "2026-05-21T08:30:00Z",
+      updated_at: "2026-05-21T08:30:00Z",
+    };
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(JSON.stringify([node]), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const client = new ApiClient("https://api.example.test");
+
+    await expect(client.listCloudRuntimeNodes()).resolves.toMatchObject([
+      { id: "crn-null", tags: {}, metadata: {}, events: [] },
+    ]);
+  });
+
   it("deleteCloudRuntimeNode sends DELETE with JSON body containing instance id", async () => {
     const fetchMock = vi.fn().mockResolvedValueOnce(
       new Response(null, { status: 204 }),
@@ -1733,6 +1790,104 @@ describe("ApiClient", () => {
     expect((opts.headers as Record<string, string>)["Content-Type"]).toBe(
       "application/json",
     );
+  });
+
+  it("exchanges a role ARN for a verified cloud account", async () => {
+    const account = {
+      id: "cca-1",
+      provider: "aws",
+      label: "production",
+      role_arn: "arn:aws:iam::123456789012:role/MulticaCloudRuntime",
+      region: "us-east-1",
+      status: "verified",
+      identity: { account: "123456789012" },
+      created_at: "2026-11-26T00:00:00Z",
+      updated_at: "2026-11-26T00:00:00Z",
+    };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            provider: "aws",
+            identity_present: true,
+            trust_policy: "{}",
+            permissions_policy: "{}",
+            console_guide_url: "https://example.com/guide",
+            role_arn_example: account.role_arn,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(account), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const client = new ApiClient("https://api.example.test");
+    const bundle = await client.getCloudTrustBundle("aws");
+    const verified = await client.verifyCloudAccount({
+      provider: "aws",
+      role_arn: account.role_arn,
+    });
+
+    expect(fetchMock.mock.calls[0]![0]).toBe(
+      "https://api.example.test/api/cloud-runtime/accounts/trust?provider=aws",
+    );
+    expect(fetchMock.mock.calls[1]![0]).toBe(
+      "https://api.example.test/api/cloud-runtime/accounts/verify",
+    );
+    expect(fetchMock.mock.calls[1]![1]).toMatchObject({
+      method: "POST",
+      body: JSON.stringify({ provider: "aws", role_arn: account.role_arn }),
+    });
+    expect(bundle.identity_present).toBe(true);
+    expect(verified).toMatchObject({ id: "cca-1", status: "verified" });
+  });
+
+  it("lists connected accounts, cleanup queue and manages the default runtime", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ accounts: [] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ nodes: [] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ node_id: "crn-1" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const client = new ApiClient("https://api.example.test");
+    await expect(client.listCloudAccounts()).resolves.toEqual([]);
+    await expect(client.listCloudRuntimeCleanup()).resolves.toEqual([]);
+    await expect(client.getDefaultCloudRuntime()).resolves.toBe("crn-1");
+    await client.setDefaultCloudRuntime("crn-1");
+
+    expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
+      "https://api.example.test/api/cloud-runtime/accounts",
+      "https://api.example.test/api/cloud-runtime/cleanup",
+      "https://api.example.test/api/cloud-runtime/default-runtime",
+      "https://api.example.test/api/cloud-runtime/default-runtime",
+    ]);
+    expect(fetchMock.mock.calls[3]![1]).toMatchObject({
+      method: "PUT",
+      body: JSON.stringify({ node_id: "crn-1" }),
+    });
   });
 
   describe("getAttachment", () => {
