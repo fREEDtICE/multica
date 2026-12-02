@@ -1,17 +1,18 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
+  Ban,
+  Check,
+  CheckCircle2,
   Cloud,
   Loader2,
   RefreshCw,
-  Trash2,
-  CheckCircle2,
-  XCircle,
   Star,
-  Ban,
+  Trash2,
+  XCircle,
 } from "@multica/ui/icons";
 import { toast } from "sonner";
 import type { CloudRuntimeAccount, CloudRuntimeNode } from "@multica/core/runtimes";
@@ -44,9 +45,16 @@ import {
 import { cn } from "@multica/ui/lib/utils";
 import { useT } from "../../i18n";
 import { ConnectCloudAccountPanel } from "./cloud-account-connect";
-import { CloudRuntimeConfigurePanel } from "./cloud-runtime-configure";
+import {
+  CloudRuntimeConfigurePanel,
+  defaultCloudRuntimeDraft,
+  type CloudRuntimeDraft,
+} from "./cloud-runtime-configure";
+import { CloudRuntimeConfirmPanel } from "./cloud-runtime-confirm";
 
-type WizardStep = "provider" | "connect" | "configure";
+type WizardStep = "provider" | "connect" | "configure" | "confirm";
+
+const WIZARD_STEPS: WizardStep[] = ["provider", "connect", "configure", "confirm"];
 
 export function CloudRuntimeDialog({ onClose }: { onClose: () => void }) {
   const { t } = useT("runtimes");
@@ -54,6 +62,7 @@ export function CloudRuntimeDialog({ onClose }: { onClose: () => void }) {
   const [step, setStep] = useState<WizardStep>("provider");
   const [provider, setProvider] = useState<string>("");
   const [account, setAccount] = useState<CloudRuntimeAccount | null>(null);
+  const [draft, setDraft] = useState<CloudRuntimeDraft | null>(null);
 
   const nodesQuery = useQuery(cloudRuntimeNodeListOptions(wsId, { limit: 50, offset: 0 }));
   const accountsQuery = useQuery(cloudAccountListOptions(wsId));
@@ -72,6 +81,14 @@ export function CloudRuntimeDialog({ onClose }: { onClose: () => void }) {
     setStep("provider");
     setProvider("");
     setAccount(null);
+    setDraft(null);
+  };
+
+  const startConfigure = (nextProvider: string, nextAccount: CloudRuntimeAccount) => {
+    setProvider(nextProvider);
+    setAccount(nextAccount);
+    setDraft(defaultCloudRuntimeDraft(nextProvider, nextAccount));
+    setStep("configure");
   };
 
   return (
@@ -82,7 +99,7 @@ export function CloudRuntimeDialog({ onClose }: { onClose: () => void }) {
       }}
     >
       <DialogContent className="flex max-h-[88%] flex-col gap-0 p-0 sm:max-w-4xl">
-        <DialogHeader className="border-b px-6 py-5">
+        <DialogHeader className="border-b px-4 py-4 sm:px-6 sm:py-5">
           <DialogTitle className="flex items-center gap-2 text-title-sm">
             <Cloud className="h-4 w-4 text-muted-foreground" />
             {t(($) => $.cloud_runtime.title)}
@@ -92,9 +109,10 @@ export function CloudRuntimeDialog({ onClose }: { onClose: () => void }) {
           </DialogDescription>
         </DialogHeader>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
           <div className="grid gap-5 lg:grid-cols-[minmax(0,1.05fr)_minmax(300px,0.95fr)]">
-            <section className="space-y-4">
+            <section className="min-w-0 space-y-4">
+              <WizardSteps step={step} />
               {step === "provider" && (
                 <ProviderStep
                   accounts={accountsQuery.data ?? []}
@@ -105,20 +123,18 @@ export function CloudRuntimeDialog({ onClose }: { onClose: () => void }) {
                         item.provider === name && item.status === "verified",
                     );
                     if (verified.length > 0) {
-                      setAccount(verified[0]!);
-                      setStep("configure");
+                      startConfigure(name, verified[0]!);
                     } else {
+                      setAccount(null);
+                      setDraft(null);
                       setStep("connect");
                     }
                   }}
-                  onUseAccount={(item) => {
-                    setProvider(item.provider);
-                    setAccount(item);
-                    setStep("configure");
-                  }}
+                  onUseAccount={(item) => startConfigure(item.provider, item)}
                   onConnectNew={(name) => {
                     setProvider(name);
                     setAccount(null);
+                    setDraft(null);
                     setStep("connect");
                   }}
                 />
@@ -127,17 +143,25 @@ export function CloudRuntimeDialog({ onClose }: { onClose: () => void }) {
                 <ConnectCloudAccountPanel
                   provider={provider}
                   onBack={() => setStep("provider")}
-                  onVerified={(item) => {
-                    setAccount(item);
-                    setStep("configure");
-                  }}
+                  onVerified={(item) => startConfigure(provider, item)}
                 />
               )}
-              {step === "configure" && provider && account && (
+              {step === "configure" && provider && account && draft && (
                 <CloudRuntimeConfigurePanel
                   provider={provider}
                   account={account}
+                  draft={draft}
+                  onDraftChange={setDraft}
                   onBack={() => setStep("provider")}
+                  onNext={() => setStep("confirm")}
+                />
+              )}
+              {step === "confirm" && provider && account && draft && (
+                <CloudRuntimeConfirmPanel
+                  provider={provider}
+                  account={account}
+                  draft={draft}
+                  onBack={() => setStep("configure")}
                   onOpened={() => {
                     resetWizard();
                     void nodesQuery.refetch();
@@ -146,76 +170,221 @@ export function CloudRuntimeDialog({ onClose }: { onClose: () => void }) {
               )}
             </section>
 
-            <section className="min-h-0 rounded-md border bg-muted/20">
-              <div className="flex items-center justify-between border-b bg-background px-3 py-2.5">
-                <h3 className="text-body font-medium">
-                  {t(($) => $.cloud_runtime.nodes_title)}
-                </h3>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => void nodesQuery.refetch()}
-                  disabled={nodesQuery.isFetching}
-                  className="h-7 px-2"
-                >
-                  <RefreshCw
-                    className={cn(
-                      "h-3.5 w-3.5",
-                      nodesQuery.isFetching && "animate-spin",
-                    )}
-                  />
-                  {t(($) => $.cloud_runtime.refresh)}
-                </Button>
-              </div>
-
-              {nodesQuery.isLoading ? (
-                <div className="flex h-40 items-center justify-center">
-                  <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-                </div>
-              ) : nodesQuery.isError ? (
-                <div className="flex h-40 flex-col items-center justify-center px-5 text-center">
-                  <p className="text-body font-medium">
-                    {t(($) => $.cloud_runtime.nodes_failed)}
-                  </p>
-                  <p className="mt-1 text-caption text-muted-foreground">
-                    {nodesQuery.error instanceof Error
-                      ? nodesQuery.error.message
-                      : t(($) => $.cloud_runtime.nodes_failed_hint)}
-                  </p>
-                </div>
-              ) : sortedNodes.length === 0 ? (
-                <div className="flex h-40 flex-col items-center justify-center px-5 text-center">
-                  <Cloud className="h-7 w-7 text-faint-foreground" />
-                  <p className="mt-3 text-body font-medium">
-                    {t(($) => $.cloud_runtime.nodes_empty)}
-                  </p>
-                </div>
-              ) : (
-                <div className="max-h-[460px] space-y-2 overflow-y-auto p-2">
-                  {(cleanupQuery.data ?? []).length > 0 && (
-                    <CleanupBanner nodes={cleanupQuery.data ?? []} />
-                  )}
-                  {sortedNodes.map((node) => (
-                    <CloudRuntimeNodeRow
-                      key={node.id}
-                      node={node}
-                      isDefault={defaultQuery.data === node.id}
+            <div className="min-w-0 space-y-4">
+              <ProvisioningSummary provider={provider} account={account} draft={draft} />
+              <section className="min-h-0 rounded-md border bg-muted/20">
+                <div className="flex items-center justify-between border-b bg-background px-3 py-2.5">
+                  <h3 className="text-body font-medium">
+                    {t(($) => $.cloud_runtime.nodes_title)}
+                  </h3>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => void nodesQuery.refetch()}
+                    disabled={nodesQuery.isFetching}
+                    className="h-7 px-2"
+                  >
+                    <RefreshCw
+                      className={cn(
+                        "h-3.5 w-3.5",
+                        nodesQuery.isFetching && "animate-spin",
+                      )}
                     />
-                  ))}
+                    {t(($) => $.cloud_runtime.refresh)}
+                  </Button>
                 </div>
-              )}
-            </section>
+
+                {nodesQuery.isLoading ? (
+                  <div className="flex h-40 items-center justify-center">
+                    <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                  </div>
+                ) : nodesQuery.isError ? (
+                  <div className="flex h-40 flex-col items-center justify-center px-5 text-center">
+                    <p className="text-body font-medium">
+                      {t(($) => $.cloud_runtime.nodes_failed)}
+                    </p>
+                    <p className="mt-1 text-caption text-muted-foreground">
+                      {nodesQuery.error instanceof Error
+                        ? nodesQuery.error.message
+                        : t(($) => $.cloud_runtime.nodes_failed_hint)}
+                    </p>
+                  </div>
+                ) : sortedNodes.length === 0 ? (
+                  <div className="flex h-40 flex-col items-center justify-center px-5 text-center">
+                    <Cloud className="h-7 w-7 text-faint-foreground" />
+                    <p className="mt-3 text-body font-medium">
+                      {t(($) => $.cloud_runtime.nodes_empty)}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="max-h-[420px] space-y-2 overflow-y-auto p-2">
+                    {(cleanupQuery.data ?? []).length > 0 && (
+                      <CleanupBanner nodes={cleanupQuery.data ?? []} />
+                    )}
+                    {sortedNodes.map((node) => (
+                      <CloudRuntimeNodeRow
+                        key={node.id}
+                        node={node}
+                        isDefault={defaultQuery.data === node.id}
+                      />
+                    ))}
+                  </div>
+                )}
+              </section>
+            </div>
           </div>
         </div>
 
-        <DialogFooter className="m-0 border-t bg-muted/30 px-6 py-3">
+        <DialogFooter className="m-0 border-t bg-muted/30 px-4 py-3 sm:px-6">
           <Button type="button" variant="outline" size="sm" onClick={onClose}>
             {t(($) => $.cloud_runtime.close)}
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function WizardSteps({ step }: { step: WizardStep }) {
+  const { t } = useT("runtimes");
+  const labels: Record<WizardStep, string> = {
+    provider: t(($) => $.cloud_runtime.wizard.steps.provider),
+    connect: t(($) => $.cloud_runtime.wizard.steps.connect),
+    configure: t(($) => $.cloud_runtime.wizard.steps.configure),
+    confirm: t(($) => $.cloud_runtime.wizard.steps.confirm),
+  };
+  const current = WIZARD_STEPS.indexOf(step) + 1;
+  return (
+    <ol
+      className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted-foreground"
+      aria-label={t(($) => $.cloud_runtime.wizard.steps.aria)}
+    >
+      {WIZARD_STEPS.map((key, index) => {
+        const number = index + 1;
+        const done = number < current;
+        const active = number === current;
+        return (
+          <Fragment key={key}>
+            {index > 0 ? (
+              <li aria-hidden="true" className="hidden h-px w-4 bg-border sm:block" />
+            ) : null}
+            <li
+              aria-current={active ? "step" : undefined}
+              className={cn(
+                "flex min-w-0 items-center gap-1.5",
+                active && "font-medium text-foreground",
+              )}
+            >
+              <span
+                className={cn(
+                  "flex size-[18px] shrink-0 items-center justify-center rounded-full border text-micro tabular-nums",
+                  active && "border-primary bg-primary text-primary-foreground",
+                  done && "border-success/30 bg-success/10 text-success",
+                )}
+              >
+                {done ? <Check className="size-3" aria-hidden="true" /> : number}
+              </span>
+              <span className="truncate">{labels[key]}</span>
+            </li>
+          </Fragment>
+        );
+      })}
+    </ol>
+  );
+}
+
+function ProvisioningSummary({
+  provider,
+  account,
+  draft,
+}: {
+  provider: string;
+  account: CloudRuntimeAccount | null;
+  draft: CloudRuntimeDraft | null;
+}) {
+  const { t } = useT("runtimes");
+  const providerLabel =
+    provider === "aliyun"
+      ? t(($) => $.cloud_runtime.provider.aliyun)
+      : provider === "aws"
+        ? t(($) => $.cloud_runtime.provider.aws)
+        : "";
+  const accountValue = account
+    ? account.label || account.role_arn
+    : t(($) => $.cloud_runtime.summary.pending_account);
+  const regionValue =
+    draft?.region.trim() || account?.region || t(($) => $.cloud_runtime.summary.pending_config);
+  const instanceValue = draft?.instanceType || t(($) => $.cloud_runtime.summary.pending_config);
+
+  return (
+    <section className="rounded-md border bg-muted/20">
+      <div className="border-b bg-background px-3 py-2.5">
+        <h3 className="text-body font-medium">
+          {t(($) => $.cloud_runtime.summary.title)}
+        </h3>
+      </div>
+      <div className="space-y-3 p-3">
+        {providerLabel ? (
+          <>
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border bg-background">
+                <Cloud className="h-4 w-4 text-muted-foreground" />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-body font-medium">{providerLabel}</p>
+                <p className="text-caption text-muted-foreground">
+                  {t(($) => $.cloud_runtime.summary.kind)}
+                </p>
+              </div>
+            </div>
+            <dl className="space-y-1.5 text-caption">
+              <SummaryRow
+                label={t(($) => $.cloud_runtime.summary.cloud_account)}
+                value={accountValue}
+                mono={Boolean(account)}
+              />
+              <SummaryRow
+                label={t(($) => $.cloud_runtime.summary.region)}
+                value={regionValue}
+                mono={Boolean(draft?.region.trim() || account?.region)}
+              />
+              <SummaryRow
+                label={t(($) => $.cloud_runtime.summary.instance_type)}
+                value={instanceValue}
+                mono={Boolean(draft)}
+              />
+            </dl>
+          </>
+        ) : (
+          <p className="text-caption text-muted-foreground">
+            {t(($) => $.cloud_runtime.summary.empty)}
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function SummaryRow({
+  label,
+  value,
+  mono,
+}: {
+  label: string;
+  value: string;
+  mono: boolean;
+}) {
+  return (
+    <div className="flex items-start justify-between gap-3">
+      <dt className="shrink-0 text-muted-foreground">{label}</dt>
+      <dd
+        className={cn("min-w-0 truncate text-right", mono && "font-mono text-micro")}
+        title={value}
+      >
+        {value}
+      </dd>
+    </div>
   );
 }
 
@@ -231,6 +400,10 @@ function ProviderStep({
   onConnectNew: (provider: string) => void;
 }) {
   const { t } = useT("runtimes");
+  const labelFor = (provider: string) =>
+    provider === "aliyun"
+      ? t(($) => $.cloud_runtime.provider.aliyun)
+      : t(($) => $.cloud_runtime.provider.aws);
   return (
     <div className="space-y-4">
       <h3 className="text-body font-medium">
@@ -246,11 +419,18 @@ function ProviderStep({
               <Button
                 type="button"
                 variant="outline"
-                className="h-auto w-full justify-start gap-2 py-3"
+                className="h-auto w-full justify-start gap-2.5 py-3"
                 onClick={() => onPickProvider(item.value)}
               >
-                <Cloud className="h-4 w-4 text-muted-foreground" />
-                <span className="text-body font-medium">{item.label}</span>
+                <Cloud className="h-4 w-4 shrink-0 text-muted-foreground" />
+                <span className="min-w-0 text-left">
+                  <span className="block truncate text-body font-medium">
+                    {labelFor(item.value)}
+                  </span>
+                  <span className="block text-caption font-normal text-muted-foreground">
+                    {t(($) => $.cloud_runtime.provider.use_own_account)}
+                  </span>
+                </span>
               </Button>
               {providerAccounts.length > 0 && (
                 <div className="space-y-1.5">
@@ -371,6 +551,10 @@ function CloudRuntimeNodeRow({
     node.name.trim() ||
     node.instance_id.trim() ||
     t(($) => $.cloud_runtime.node_fallback_name);
+  const providerLabel =
+    node.provider === "aliyun"
+      ? t(($) => $.cloud_runtime.provider.aliyun)
+      : t(($) => $.cloud_runtime.provider.aws);
   const failure = isCloudRuntimeNodeFailed(node)
     ? cloudRuntimeErrorMessage(node.error)
     : null;
@@ -403,6 +587,11 @@ function CloudRuntimeNodeRow({
             )}
           </div>
           <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted-foreground">
+            <span className="flex items-center gap-1">
+              <Cloud className="h-3 w-3" aria-hidden="true" />
+              {providerLabel}
+            </span>
+            <span className="text-faint-foreground">/</span>
             <span>{node.instance_type}</span>
             <span className="text-faint-foreground">/</span>
             <span>{node.region}</span>

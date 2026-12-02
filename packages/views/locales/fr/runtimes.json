@@ -340,7 +340,27 @@
       "account_section": "Comptes vérifiés",
       "no_account": "Aucun compte vérifié pour ce fournisseur",
       "use_account": "Utiliser ce compte",
-      "connect_new": "Connecter un compte cloud"
+      "connect_new": "Connecter un compte cloud",
+      "use_own_account": "Utiliser votre propre compte cloud pour ouvrir un hôte Linux"
+    },
+    "wizard": {
+      "steps": {
+        "provider": "Fournisseur",
+        "connect": "Compte",
+        "configure": "Configuration",
+        "confirm": "Confirmation",
+        "aria": "Étapes de provisionnement du runtime cloud"
+      }
+    },
+    "summary": {
+      "title": "Récapitulatif du provisionnement",
+      "kind": "Runtime Linux cloud",
+      "empty": "Choisissez un fournisseur pour vérifier le récapitulatif du provisionnement.",
+      "cloud_account": "Compte cloud",
+      "region": "Région",
+      "instance_type": "Type d'instance",
+      "pending_account": "Non vérifié",
+      "pending_config": "Non configuré"
     },
     "connect": {
       "title": "Connecter un compte cloud",
@@ -365,15 +385,28 @@
       "continue": "Continuer"
     },
     "configure": {
-      "title": "Confirmer et ouvrir",
+      "title": "Configurer l'environnement",
       "name": "Nom du runtime",
       "instance_type": "Type d'instance",
       "region": "Région",
       "disk_size": "Taille du disque (GiB)",
       "subnet": "Réseau (ID de sous-réseau)",
-      "review_title": "Ressources qui seront créées",
-      "billing_notice": "L'instance et son disque sont facturés sur le compte connecté jusqu'à l'arrêt et la récupération du runtime.",
-      "submit": "Ouvrir le runtime",
+      "subtitle": "Ouvrez une instance Linux dans la région choisie pour exécuter les tâches de l'agent.",
+      "next": "Suivant"
+    },
+    "confirm": {
+      "title": "Confirmer et ouvrir",
+      "billing_account": "Compte de facturation",
+      "instance": "Instance",
+      "disk": "Disque système",
+      "disk_value": "{{size}} GiB",
+      "region": "Région",
+      "network": "Réseau",
+      "default_region": "Région par défaut du compte",
+      "default_network": "Réseau par défaut de la région",
+      "billing_notice": "L'instance et son disque sont facturés au compte cloud connecté jusqu'à l'arrêt et la récupération du runtime.",
+      "acknowledge": "Je confirme que le compte ci-dessus sera facturé et j'accepte de créer ces ressources.",
+      "submit": "Confirmer et ouvrir",
       "submitting": "Ouverture..."
     },
     "stage": {

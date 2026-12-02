@@ -329,7 +329,27 @@
       "account_section": "검증된 계정",
       "no_account": "이 공급자의 검증된 계정이 아직 없습니다",
       "use_account": "이 계정 사용",
-      "connect_new": "클라우드 계정 연결"
+      "connect_new": "클라우드 계정 연결",
+      "use_own_account": "자체 클라우드 계정으로 Linux 호스트를 엽니다"
+    },
+    "wizard": {
+      "steps": {
+        "provider": "클라우드 공급자",
+        "connect": "계정 인증",
+        "configure": "실행 환경 설정",
+        "confirm": "개통 확인",
+        "aria": "클라우드 런타임 개통 단계"
+      }
+    },
+    "summary": {
+      "title": "개통 요약",
+      "kind": "Linux 클라우드 런타임",
+      "empty": "공급자를 선택하면 여기에서 개통 요약을 확인할 수 있습니다.",
+      "cloud_account": "클라우드 계정",
+      "region": "리전",
+      "instance_type": "인스턴스 유형",
+      "pending_account": "미확인",
+      "pending_config": "미설정"
     },
     "connect": {
       "title": "클라우드 계정 연결",
@@ -354,15 +374,28 @@
       "continue": "다음"
     },
     "configure": {
-      "title": "확인 후 개통",
+      "title": "실행 환경 설정",
       "name": "런타임 이름",
       "instance_type": "인스턴스 유형",
       "region": "리전",
       "disk_size": "디스크 크기(GiB)",
       "subnet": "네트워크(서브넷 ID)",
-      "review_title": "생성될 리소스",
-      "billing_notice": "런타임이 중지되고 회수될 때까지 인스턴스와 디스크가 연결된 클라우드 계정으로 과금됩니다.",
-      "submit": "개통하기",
+      "subtitle": "선택한 리전에서 에이전트 작업을 실행할 Linux 인스턴스를 엽니다.",
+      "next": "다음"
+    },
+    "confirm": {
+      "title": "개통 확인",
+      "billing_account": "청구 계정",
+      "instance": "인스턴스",
+      "disk": "시스템 디스크",
+      "disk_value": "{{size}} GiB",
+      "region": "리전",
+      "network": "네트워크",
+      "default_region": "계정 기본 리전",
+      "default_network": "리전 기본 네트워크",
+      "billing_notice": "인스턴스와 시스템 디스크는 런타임을 중지하고 회수할 때까지 연결된 클라우드 계정으로 청구됩니다.",
+      "acknowledge": "위 계정으로 청구되는 것을 확인하며 이러한 리소스 생성을 동의합니다.",
+      "submit": "확인 후 개통",
       "submitting": "개통 중..."
     },
     "stage": {

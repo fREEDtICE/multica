@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CheckCircle2, ExternalLink, Loader2, TriangleAlert } from "@multica/ui/icons";
+import { CheckCircle2, Cloud, ExternalLink, Loader2, TriangleAlert } from "@multica/ui/icons";
 import { toast } from "sonner";
 import { ApiError } from "@multica/core/api";
 import type {
@@ -87,7 +87,8 @@ export function ConnectCloudAccountPanel({
   return (
     <div className="space-y-4">
       <div>
-        <h3 className="text-body font-medium">
+        <h3 className="flex items-center gap-2 text-body font-medium">
+          <Cloud className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           {t(($) => $.cloud_runtime.connect.title)}
         </h3>
         <p className="mt-1 text-caption text-muted-foreground">

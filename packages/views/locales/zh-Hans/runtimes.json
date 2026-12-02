@@ -329,7 +329,27 @@
       "account_section": "已验证账号",
       "no_account": "该厂商还没有已验证账号",
       "use_account": "使用此账号",
-      "connect_new": "连接云账号"
+      "connect_new": "连接云账号",
+      "use_own_account": "使用自有云账号开通 Linux 主机"
+    },
+    "wizard": {
+      "steps": {
+        "provider": "云厂商",
+        "connect": "账号授权",
+        "configure": "运行配置",
+        "confirm": "确认开通",
+        "aria": "云运行时开通步骤"
+      }
+    },
+    "summary": {
+      "title": "开通摘要",
+      "kind": "Linux 云运行时",
+      "empty": "选择云厂商后，在这里核对开通摘要。",
+      "cloud_account": "云账号",
+      "region": "地域",
+      "instance_type": "实例规格",
+      "pending_account": "待验证",
+      "pending_config": "待配置"
     },
     "connect": {
       "title": "连接云账号",
@@ -354,15 +374,28 @@
       "continue": "下一步"
     },
     "configure": {
-      "title": "确认并开通",
+      "title": "配置运行环境",
       "name": "运行时名称",
       "instance_type": "实例规格",
       "region": "地域",
       "disk_size": "磁盘大小（GiB）",
       "subnet": "网络（子网 ID）",
-      "review_title": "将创建的资源",
-      "billing_notice": "实例与磁盘会计费到已连接的云账号，直到运行时被停用并回收。",
-      "submit": "确认开通",
+      "subtitle": "在选定地域开通用于执行任务的 Linux 实例。",
+      "next": "下一步"
+    },
+    "confirm": {
+      "title": "确认开通",
+      "billing_account": "计费账号",
+      "instance": "实例",
+      "disk": "系统盘",
+      "disk_value": "{{size}} GiB",
+      "region": "地域",
+      "network": "网络",
+      "default_region": "账号默认地域",
+      "default_network": "使用地域默认网络",
+      "billing_notice": "实例和系统盘按云厂商账单计费到已连接的云账号，直到运行时停用并回收。",
+      "acknowledge": "我确认使用上述账号计费，并同意创建这些资源。",
+      "submit": "确认并开通",
       "submitting": "开通中..."
     },
     "stage": {

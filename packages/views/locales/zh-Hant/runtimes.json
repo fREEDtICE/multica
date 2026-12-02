@@ -329,7 +329,27 @@
       "account_section": "已驗證帳號",
       "no_account": "該廠商還沒有已驗證帳號",
       "use_account": "使用此帳號",
-      "connect_new": "連線雲帳號"
+      "connect_new": "連線雲帳號",
+      "use_own_account": "使用自有雲帳號開通 Linux 主機"
+    },
+    "wizard": {
+      "steps": {
+        "provider": "雲廠商",
+        "connect": "帳號授權",
+        "configure": "執行設定",
+        "confirm": "確認開通",
+        "aria": "雲執行環境開通步驟"
+      }
+    },
+    "summary": {
+      "title": "開通摘要",
+      "kind": "Linux 雲執行環境",
+      "empty": "選擇雲廠商後，在這裡核對開通摘要。",
+      "cloud_account": "雲帳號",
+      "region": "地域",
+      "instance_type": "執行個體規格",
+      "pending_account": "待驗證",
+      "pending_config": "待設定"
     },
     "connect": {
       "title": "連線雲帳號",
@@ -354,15 +374,28 @@
       "continue": "下一步"
     },
     "configure": {
-      "title": "確認並開通",
+      "title": "設定執行環境",
       "name": "執行時名稱",
       "instance_type": "例項規格",
       "region": "地域",
       "disk_size": "磁碟大小（GiB）",
       "subnet": "網路（子網 ID）",
-      "review_title": "將建立的資源",
-      "billing_notice": "例項與磁碟會計費到已連線的雲帳號，直到執行時被停用並回收。",
-      "submit": "確認開通",
+      "subtitle": "在選定的地域開通用於執行任務的 Linux 執行個體。",
+      "next": "下一步"
+    },
+    "confirm": {
+      "title": "確認開通",
+      "billing_account": "計費帳號",
+      "instance": "執行個體",
+      "disk": "系統磁碟",
+      "disk_value": "{{size}} GiB",
+      "region": "地域",
+      "network": "網路",
+      "default_region": "帳號預設地域",
+      "default_network": "使用地域預設網路",
+      "billing_notice": "執行個體和系統磁碟依雲廠商帳單計費到已連接的雲帳號，直到執行環境停用並回收。",
+      "acknowledge": "我確認使用上述帳號計費，並同意建立這些資源。",
+      "submit": "確認並開通",
       "submitting": "開通中..."
     },
     "stage": {

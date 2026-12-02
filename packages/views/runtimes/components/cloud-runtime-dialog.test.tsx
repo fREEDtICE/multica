@@ -125,11 +125,30 @@ describe("CloudRuntimeDialog Route B wizard", () => {
     await screen.findByText("Verified");
     await user.click(screen.getByRole("button", { name: "Continue" }));
 
-    // Step 3: configure and open.
-    expect(await screen.findByText("Confirm and open")).toBeInTheDocument();
+    // Step 3: configure the runtime, then review it.
+    expect(await screen.findByText("Configure runtime")).toBeInTheDocument();
+    // The provisioning summary names the provider next to a neutral cloud icon.
+    expect(screen.getByText("Provisioning summary")).toBeInTheDocument();
+    expect(screen.getAllByText("AWS EC2").length).toBeGreaterThan(0);
+    expect(screen.getByText("Linux cloud runtime")).toBeInTheDocument();
     await user.clear(screen.getByLabelText("Runtime name"));
     await user.type(screen.getByLabelText("Runtime name"), "route-b-node");
-    await user.click(screen.getByRole("button", { name: "Open runtime" }));
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    // Step 4: confirm the billable resources before opening.
+    expect(
+      await screen.findByRole("heading", { name: "Confirm and open" }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText("production").length).toBeGreaterThan(0);
+    const submit = screen.getByRole("button", { name: "Confirm and open" });
+    expect(submit).toBeDisabled();
+    await user.click(
+      screen.getByRole("checkbox", {
+        name: "I confirm the account above is billed and agree to create these resources.",
+      }),
+    );
+    expect(submit).toBeEnabled();
+    await user.click(submit);
 
     await waitFor(() =>
       expect(api.createCloudRuntimeNode).toHaveBeenCalledWith(
@@ -172,6 +191,8 @@ describe("CloudRuntimeDialog Route B wizard", () => {
     expect(
       within(container as HTMLElement).getByText("instance did not register in time"),
     ).toBeInTheDocument();
+    // Runtime rows identify the vendor by name, not a vendor-coloured badge.
+    expect(within(container as HTMLElement).getByText("AWS EC2")).toBeInTheDocument();
     await user.click(within(container as HTMLElement).getByRole("button", { name: "Retry" }));
     await waitFor(() =>
       expect(api.createCloudRuntimeNode).toHaveBeenCalledWith(

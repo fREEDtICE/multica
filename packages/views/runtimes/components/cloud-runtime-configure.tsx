@@ -1,15 +1,9 @@
 "use client";
 
-import { useState } from "react";
 import type { FormEvent } from "react";
-import { Loader2, Rocket } from "@multica/ui/icons";
+import { ArrowRight } from "@multica/ui/icons";
 import { toast } from "sonner";
-import type {
-  CloudRuntimeAccount,
-  CreateCloudRuntimeNodeRequest,
-} from "@multica/core/runtimes";
-import { useCreateCloudRuntimeNode } from "@multica/core/runtimes";
-import { useWorkspaceId } from "@multica/core/hooks";
+import type { CloudRuntimeAccount } from "@multica/core/runtimes";
 import { Button } from "@multica/ui/components/ui/button";
 import { Input } from "@multica/ui/components/ui/input";
 import { Label } from "@multica/ui/components/ui/label";
@@ -27,68 +21,78 @@ const ALIYUN_INSTANCE_TYPES = [
   "ecs.t6-c1m1.large",
   "ecs.t6-c1m2.large",
 ] as const;
-const DEFAULT_DISK_SIZE_GB = 20;
+export const DEFAULT_DISK_SIZE_GB = 20;
 
-// CloudRuntimeConfigurePanel is the "确认并开通" step: region, network,
-// instance type and disk, with an explicit resource and billing review before
-// the first billable call is made.
+export interface CloudRuntimeDraft {
+  name: string;
+  instanceType: string;
+  region: string;
+  subnetId: string;
+  diskSizeGB: string;
+}
+
+export function defaultCloudRuntimeDraft(
+  provider: string,
+  account: CloudRuntimeAccount | null,
+): CloudRuntimeDraft {
+  return {
+    name: "",
+    instanceType:
+      provider === "aliyun" ? ALIYUN_INSTANCE_TYPES[0] : AWS_INSTANCE_TYPES[0],
+    region: account?.region ?? "",
+    subnetId: "",
+    diskSizeGB: String(DEFAULT_DISK_SIZE_GB),
+  };
+}
+
+export function cloudRuntimeDraftError(
+  draft: CloudRuntimeDraft,
+): "name" | "disk" | null {
+  if (!draft.name.trim()) return "name";
+  const disk = draft.diskSizeGB.trim()
+    ? Number(draft.diskSizeGB.trim())
+    : DEFAULT_DISK_SIZE_GB;
+  if (!Number.isInteger(disk) || disk <= 0) return "disk";
+  return null;
+}
+
+// CloudRuntimeConfigurePanel is the "运行配置" step: region, network, instance
+// type and disk. Review and billing confirmation happen on the next step, so
+// the first billable call is always behind an explicit acknowledgement.
 export function CloudRuntimeConfigurePanel({
   provider,
   account,
+  draft,
+  onDraftChange,
   onBack,
-  onOpened,
+  onNext,
 }: {
   provider: string;
   account: CloudRuntimeAccount;
+  draft: CloudRuntimeDraft;
+  onDraftChange: (draft: CloudRuntimeDraft) => void;
   onBack: () => void;
-  onOpened: () => void;
+  onNext: () => void;
 }) {
   const { t } = useT("runtimes");
-  const wsId = useWorkspaceId();
-  const createNode = useCreateCloudRuntimeNode(wsId);
 
   const instanceTypes =
     provider === "aliyun" ? ALIYUN_INSTANCE_TYPES : AWS_INSTANCE_TYPES;
-  const [name, setName] = useState("");
-  const [instanceType, setInstanceType] = useState(instanceTypes[0]);
-  const [region, setRegion] = useState(account.region || "");
-  const [subnetId, setSubnetId] = useState("");
-  const [diskSizeGB, setDiskSizeGB] = useState(String(DEFAULT_DISK_SIZE_GB));
+  const update = (patch: Partial<CloudRuntimeDraft>) =>
+    onDraftChange({ ...draft, ...patch });
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const trimmedName = name.trim();
-    if (!trimmedName) {
+    const error = cloudRuntimeDraftError(draft);
+    if (error === "name") {
       toast.error(t(($) => $.cloud_runtime.validation.name_required));
       return;
     }
-    const disk = diskSizeGB.trim()
-      ? Number(diskSizeGB.trim())
-      : DEFAULT_DISK_SIZE_GB;
-    if (!Number.isInteger(disk) || disk <= 0) {
+    if (error === "disk") {
       toast.error(t(($) => $.cloud_runtime.validation.disk_size_invalid));
       return;
     }
-    const payload: CreateCloudRuntimeNodeRequest = {
-      provider,
-      account_id: account.id,
-      name: trimmedName,
-      instance_type: instanceType,
-      disk_size_gb: disk,
-    };
-    if (region.trim()) payload.region = region.trim();
-    if (subnetId.trim()) payload.subnet_id = subnetId.trim();
-    try {
-      await createNode.mutateAsync(payload);
-      toast.success(t(($) => $.cloud_runtime.toast_created));
-      onOpened();
-    } catch (error) {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : t(($) => $.cloud_runtime.toast_create_failed),
-      );
-    }
+    onNext();
   };
 
   return (
@@ -98,7 +102,7 @@ export function CloudRuntimeConfigurePanel({
           {t(($) => $.cloud_runtime.configure.title)}
         </h3>
         <p className="mt-1 text-caption text-muted-foreground">
-          <code className="font-mono text-micro">{account.role_arn}</code>
+          {t(($) => $.cloud_runtime.configure.subtitle)}
         </p>
       </div>
 
@@ -109,8 +113,8 @@ export function CloudRuntimeConfigurePanel({
           </Label>
           <Input
             id="cloud-runtime-name"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
+            value={draft.name}
+            onChange={(event) => update({ name: event.target.value })}
             placeholder={t(($) => $.cloud_runtime.placeholders.name)}
             className="h-9 text-body"
             required
@@ -122,12 +126,12 @@ export function CloudRuntimeConfigurePanel({
           </Label>
           <Select
             items={instanceTypes.map((type) => ({ value: type, label: type }))}
-            value={instanceType}
-            onValueChange={(next) => next && setInstanceType(next)}
+            value={draft.instanceType}
+            onValueChange={(next) => next && update({ instanceType: next })}
           >
             <SelectTrigger id="cloud-runtime-type" className="h-9 w-full text-body">
               <SelectValue>
-                {() => <span className="truncate">{instanceType}</span>}
+                {() => <span className="truncate">{draft.instanceType}</span>}
               </SelectValue>
             </SelectTrigger>
             <SelectContent align="start">
@@ -145,8 +149,8 @@ export function CloudRuntimeConfigurePanel({
           </Label>
           <Input
             id="cloud-runtime-region"
-            value={region}
-            onChange={(event) => setRegion(event.target.value)}
+            value={draft.region}
+            onChange={(event) => update({ region: event.target.value })}
             // Region identifiers are technical values, not translatable copy.
             // eslint-disable-next-line no-restricted-syntax -- placeholder is a cloud region ID
             placeholder={account.region || "us-east-1"}
@@ -159,8 +163,8 @@ export function CloudRuntimeConfigurePanel({
           </Label>
           <Input
             id="cloud-runtime-subnet"
-            value={subnetId}
-            onChange={(event) => setSubnetId(event.target.value)}
+            value={draft.subnetId}
+            onChange={(event) => update({ subnetId: event.target.value })}
             className="h-9 font-mono text-body"
           />
         </div>
@@ -173,42 +177,20 @@ export function CloudRuntimeConfigurePanel({
             type="number"
             inputMode="numeric"
             min={1}
-            value={diskSizeGB}
-            onChange={(event) => setDiskSizeGB(event.target.value)}
+            value={draft.diskSizeGB}
+            onChange={(event) => update({ diskSizeGB: event.target.value })}
             className="h-9 text-body"
           />
         </div>
-      </div>
-
-      <div className="rounded-md border bg-muted/30 px-3 py-2.5">
-        <h4 className="text-caption font-medium">
-          {t(($) => $.cloud_runtime.configure.review_title)}
-        </h4>
-        <ul className="mt-1.5 space-y-1 text-caption text-muted-foreground">
-          <li>{instanceType}</li>
-          <li>
-            {t(($) => $.cloud_runtime.configure.disk_size)}: {diskSizeGB}
-          </li>
-          <li>{account.role_arn}</li>
-        </ul>
-        <p className="mt-2 text-caption text-warning">
-          {t(($) => $.cloud_runtime.configure.billing_notice)}
-        </p>
       </div>
 
       <div className="flex items-center justify-between gap-2 pt-1">
         <Button type="button" variant="outline" size="sm" onClick={onBack}>
           {t(($) => $.cloud_runtime.back)}
         </Button>
-        <Button type="submit" size="sm" disabled={createNode.isPending}>
-          {createNode.isPending ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <Rocket className="h-3.5 w-3.5" />
-          )}
-          {createNode.isPending
-            ? t(($) => $.cloud_runtime.configure.submitting)
-            : t(($) => $.cloud_runtime.configure.submit)}
+        <Button type="submit" size="sm">
+          {t(($) => $.cloud_runtime.configure.next)}
+          <ArrowRight className="h-3.5 w-3.5" />
         </Button>
       </div>
     </form>

@@ -340,7 +340,27 @@
       "account_section": "Verified accounts",
       "no_account": "No verified account for this provider yet",
       "use_account": "Use this account",
-      "connect_new": "Connect cloud account"
+      "connect_new": "Connect cloud account",
+      "use_own_account": "Use your own cloud account to open a Linux host"
+    },
+    "wizard": {
+      "steps": {
+        "provider": "Provider",
+        "connect": "Account",
+        "configure": "Configuration",
+        "confirm": "Confirm",
+        "aria": "Cloud runtime setup steps"
+      }
+    },
+    "summary": {
+      "title": "Provisioning summary",
+      "kind": "Linux cloud runtime",
+      "empty": "Choose a provider to review the provisioning summary.",
+      "cloud_account": "Cloud account",
+      "region": "Region",
+      "instance_type": "Instance type",
+      "pending_account": "Not verified",
+      "pending_config": "Not configured"
     },
     "connect": {
       "title": "Connect cloud account",
@@ -365,15 +385,28 @@
       "continue": "Continue"
     },
     "configure": {
-      "title": "Confirm and open",
+      "title": "Configure runtime",
       "name": "Runtime name",
       "instance_type": "Instance type",
       "region": "Region",
       "disk_size": "Disk size (GiB)",
       "subnet": "Network (subnet ID)",
-      "review_title": "Resources to be created",
+      "subtitle": "Open a Linux instance in the selected region to run agent tasks.",
+      "next": "Next"
+    },
+    "confirm": {
+      "title": "Confirm and open",
+      "billing_account": "Billing account",
+      "instance": "Instance",
+      "disk": "System disk",
+      "disk_value": "{{size}} GiB",
+      "region": "Region",
+      "network": "Network",
+      "default_region": "Account default region",
+      "default_network": "Region default network",
       "billing_notice": "The instance and its disk are billed to the connected cloud account until the runtime is stopped and reclaimed.",
-      "submit": "Open runtime",
+      "acknowledge": "I confirm the account above is billed and agree to create these resources.",
+      "submit": "Confirm and open",
       "submitting": "Opening..."
     },
     "stage": {

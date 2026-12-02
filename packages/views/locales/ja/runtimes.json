@@ -329,7 +329,27 @@
       "account_section": "検証済みアカウント",
       "no_account": "このプロバイダーの検証済みアカウントはまだありません",
       "use_account": "このアカウントを使用",
-      "connect_new": "クラウドアカウントを接続"
+      "connect_new": "クラウドアカウントを接続",
+      "use_own_account": "自社のクラウドアカウントで Linux ホストを開きます"
+    },
+    "wizard": {
+      "steps": {
+        "provider": "クラウドプロバイダー",
+        "connect": "アカウント認証",
+        "configure": "実行環境設定",
+        "confirm": "開通確認",
+        "aria": "クラウドランタイム開通のステップ"
+      }
+    },
+    "summary": {
+      "title": "開通サマリー",
+      "kind": "Linux クラウドランタイム",
+      "empty": "プロバイダーを選択すると、ここで開通サマリーを確認できます。",
+      "cloud_account": "クラウドアカウント",
+      "region": "リージョン",
+      "instance_type": "インスタンスタイプ",
+      "pending_account": "未認証",
+      "pending_config": "未設定"
     },
     "connect": {
       "title": "クラウドアカウントを接続",
@@ -354,15 +374,28 @@
       "continue": "次へ"
     },
     "configure": {
-      "title": "確認して開通",
+      "title": "実行環境を設定",
       "name": "ランタイム名",
       "instance_type": "インスタンスタイプ",
       "region": "リージョン",
       "disk_size": "ディスクサイズ（GiB）",
       "subnet": "ネットワーク（サブネット ID）",
-      "review_title": "作成されるリソース",
-      "billing_notice": "インスタンスとディスクは、ランタイムが停止して回収されるまで接続済みクラウドアカウントに課金されます。",
-      "submit": "開通する",
+      "subtitle": "選択したリージョンにエージェントタスク用の Linux インスタンスを開きます。",
+      "next": "次へ"
+    },
+    "confirm": {
+      "title": "開通確認",
+      "billing_account": "請求アカウント",
+      "instance": "インスタンス",
+      "disk": "システムディスク",
+      "disk_value": "{{size}} GiB",
+      "region": "リージョン",
+      "network": "ネットワーク",
+      "default_region": "アカウントのデフォルトリージョン",
+      "default_network": "リージョンのデフォルトネットワーク",
+      "billing_notice": "インスタンスとシステムディスクは、ランタイムを停止して回収するまで、接続したクラウドアカウントに課金されます。",
+      "acknowledge": "上記のアカウントで課金されることを確認し、これらのリソースの作成に同意します。",
+      "submit": "確認して開通",
       "submitting": "開通中..."
     },
     "stage": {

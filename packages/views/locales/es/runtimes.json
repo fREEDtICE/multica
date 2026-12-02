@@ -340,7 +340,27 @@
       "account_section": "Cuentas verificadas",
       "no_account": "Aún no hay una cuenta verificada para este proveedor",
       "use_account": "Usar esta cuenta",
-      "connect_new": "Conectar cuenta en la nube"
+      "connect_new": "Conectar cuenta en la nube",
+      "use_own_account": "Usa tu propia cuenta de nube para abrir un host Linux"
+    },
+    "wizard": {
+      "steps": {
+        "provider": "Proveedor",
+        "connect": "Cuenta",
+        "configure": "Configuración",
+        "confirm": "Confirmación",
+        "aria": "Pasos de aprovisionamiento del entorno de nube"
+      }
+    },
+    "summary": {
+      "title": "Resumen de aprovisionamiento",
+      "kind": "Entorno Linux en la nube",
+      "empty": "Elige un proveedor para revisar el resumen de aprovisionamiento.",
+      "cloud_account": "Cuenta de nube",
+      "region": "Región",
+      "instance_type": "Tipo de instancia",
+      "pending_account": "Sin verificar",
+      "pending_config": "Sin configurar"
     },
     "connect": {
       "title": "Conectar cuenta en la nube",
@@ -365,15 +385,28 @@
       "continue": "Continuar"
     },
     "configure": {
-      "title": "Confirmar y abrir",
+      "title": "Configurar el entorno",
       "name": "Nombre del runtime",
       "instance_type": "Tipo de instancia",
       "region": "Región",
       "disk_size": "Tamaño del disco (GiB)",
       "subnet": "Red (ID de subred)",
-      "review_title": "Recursos que se crearán",
-      "billing_notice": "La instancia y su disco se facturan a la cuenta conectada hasta que el runtime se detenga y se recupere.",
-      "submit": "Abrir runtime",
+      "subtitle": "Abre una instancia Linux en la región seleccionada para ejecutar tareas del agente.",
+      "next": "Siguiente"
+    },
+    "confirm": {
+      "title": "Confirmar y abrir",
+      "billing_account": "Cuenta de facturación",
+      "instance": "Instancia",
+      "disk": "Disco del sistema",
+      "disk_value": "{{size}} GiB",
+      "region": "Región",
+      "network": "Red",
+      "default_region": "Región predeterminada de la cuenta",
+      "default_network": "Red predeterminada de la región",
+      "billing_notice": "La instancia y su disco se facturan a la cuenta de nube conectada hasta que el entorno se detenga y se recupere.",
+      "acknowledge": "Confirmo que la cuenta anterior se facturará y acepto crear estos recursos.",
+      "submit": "Confirmar y abrir",
       "submitting": "Abriendo..."
     },
     "stage": {
