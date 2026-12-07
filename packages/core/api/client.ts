@@ -328,9 +328,12 @@ import type {
   FeedbackKind,
 } from "../feedback/types";
 import type {
+  CloudRuntimeAccount,
   CloudRuntimeNode,
+  CloudTrustBundle,
   CreateCloudRuntimeNodeRequest,
   ListCloudRuntimeNodesParams,
+  VerifyCloudAccountRequest,
 } from "../runtimes/cloud-runtime";
 import { type Logger, noopLogger } from "../logger";
 import { createRequestId, createSafeId } from "../utils";
@@ -362,8 +365,15 @@ import {
   CommentsListSchema,
   CommentTriggerPreviewSchema,
   IssueTriggerPreviewSchema,
+  CloudRuntimeAccountListSchema,
+  CloudRuntimeAccountSchema,
+  CloudRuntimeCleanupListSchema,
+  CloudRuntimeDefaultSchema,
   CloudRuntimeNodeListSchema,
   CloudRuntimeNodeSchema,
+  CloudTrustBundleSchema,
+  EMPTY_CLOUD_RUNTIME_ACCOUNT,
+  EMPTY_CLOUD_TRUST_BUNDLE,
   AgentBuilderRuntimeSwitchSchema,
   AgentBuilderSessionSchema,
   AgentBuilderSessionListSchema,
@@ -951,7 +961,15 @@ function subscriberTarget(
 type WorkspaceScope = string | { workspaceId: string };
 
 /** `readOnly` marks a POST that changes nothing on the server. */
-type ApiRequestInit = RequestInit & { readOnly?: boolean };
+type ApiRequestInit = RequestInit & {
+  readOnly?: boolean;
+  /**
+   * Statuses the caller handles as a normal flow (an auth probe's 401, a
+   * rate-limited resend). They still throw ApiError; only the log level
+   * drops from error to debug so expected outcomes stay out of the console.
+   */
+  expectedStatuses?: number[];
+};
 
 function workspaceHeader(
   scope?: WorkspaceScope,
@@ -1360,7 +1378,7 @@ export class ApiClient {
       body: typeof init?.body === "string" ? init.body : null,
     });
 
-    const { readOnly: _readOnly, ...requestInit } = init ?? {};
+    const { readOnly: _readOnly, expectedStatuses: _expectedStatuses, ...requestInit } = init ?? {};
     const send = async () => {
       try {
         return await fetch(`${this.baseUrl}${path}`, {
@@ -1405,7 +1423,8 @@ export class ApiClient {
     if (!res.ok) {
       if (res.status === 401) this.handleUnauthorized(credentialUsed);
       const { message, body } = await this.parseErrorBody(res, `API error: ${res.status} ${res.statusText}`);
-      const logLevel = res.status === 404 ? "warn" : "error";
+      const expected = init?.expectedStatuses?.includes(res.status) ?? false;
+      const logLevel = expected ? "debug" : res.status === 404 ? "warn" : "error";
       this.logger[logLevel](`← ${res.status} ${path}`, { rid, duration: `${Date.now() - start}ms`, error: message });
       observer?.onEnd({ requestId: rid, status: res.status, error: message });
       throw new ApiError(message, res.status, res.statusText, body, parseRetryAfter(res.headers.get("Retry-After")));
@@ -1439,16 +1458,20 @@ export class ApiClient {
 
   // Auth
   async sendCode(email: string): Promise<void> {
+    // 429 is the resend cooldown; the login page shows it as form feedback.
     await this.fetch("/auth/send-code", {
       method: "POST",
       body: JSON.stringify({ email }),
+      expectedStatuses: [429],
     });
   }
 
   async verifyCode(email: string, code: string): Promise<LoginResponse> {
+    // 400 is a wrong or expired code, shown inline by the login form.
     return this.fetch("/auth/verify-code", {
       method: "POST",
       body: JSON.stringify({ email, code }),
+      expectedStatuses: [400],
     });
   }
 
@@ -1489,7 +1512,8 @@ export class ApiClient {
   }
 
   async getMe(): Promise<User> {
-    const raw = await this.fetch<unknown>("/api/me");
+    // A logged-out probe is the normal first-visit path, not a failure.
+    const raw = await this.fetch<unknown>("/api/me", { expectedStatuses: [401] });
     return parseWithFallback(raw, UserSchema, EMPTY_USER, {
       endpoint: "GET /api/me",
     });
@@ -2564,6 +2588,99 @@ export class ApiClient {
     await this.fetchRaw("/api/cloud-runtime/nodes", {
       method: "DELETE",
       body: JSON.stringify({ instance_id: instanceId }),
+      extraHeaders: { "Content-Type": "application/json" },
+    });
+  }
+
+  async cancelCloudRuntimeNode(nodeId: string): Promise<CloudRuntimeNode> {
+    const res = await this.fetchRaw("/api/cloud-runtime/nodes/cancel", {
+      method: "POST",
+      body: JSON.stringify({ id: nodeId }),
+      extraHeaders: { "Content-Type": "application/json" },
+    });
+    const raw = (await res.json()) as unknown;
+    return parseWithFallback(raw, CloudRuntimeNodeSchema, EMPTY_CLOUD_RUNTIME_NODE, {
+      endpoint: "POST /api/cloud-runtime/nodes/cancel",
+    });
+  }
+
+  async listCloudAccounts(): Promise<CloudRuntimeAccount[]> {
+    const raw = await this.fetch<unknown>("/api/cloud-runtime/accounts");
+    const parsed = parseWithFallback(
+      raw,
+      CloudRuntimeAccountListSchema,
+      { accounts: [] },
+      { endpoint: "GET /api/cloud-runtime/accounts" },
+    );
+    return parsed.accounts;
+  }
+
+  async getCloudTrustBundle(provider: string): Promise<CloudTrustBundle> {
+    const raw = await this.fetch<unknown>(
+      `/api/cloud-runtime/accounts/trust?provider=${encodeURIComponent(provider)}`,
+    );
+    return parseWithFallback(raw, CloudTrustBundleSchema, EMPTY_CLOUD_TRUST_BUNDLE(provider), {
+      endpoint: "GET /api/cloud-runtime/accounts/trust",
+    });
+  }
+
+  async verifyCloudAccount(
+    data: VerifyCloudAccountRequest,
+  ): Promise<CloudRuntimeAccount> {
+    const res = await this.fetchRaw("/api/cloud-runtime/accounts/verify", {
+      method: "POST",
+      body: JSON.stringify(data),
+      extraHeaders: { "Content-Type": "application/json" },
+    });
+    const raw = (await res.json()) as unknown;
+    return parseWithFallback(raw, CloudRuntimeAccountSchema, EMPTY_CLOUD_RUNTIME_ACCOUNT, {
+      endpoint: "POST /api/cloud-runtime/accounts/verify",
+    });
+  }
+
+  async deleteCloudAccount(accountId: string): Promise<void> {
+    await this.fetchRaw("/api/cloud-runtime/accounts", {
+      method: "DELETE",
+      body: JSON.stringify({ id: accountId }),
+      extraHeaders: { "Content-Type": "application/json" },
+    });
+  }
+
+  async listCloudRuntimeCleanup(): Promise<CloudRuntimeNode[]> {
+    const raw = await this.fetch<unknown>("/api/cloud-runtime/cleanup");
+    const parsed = parseWithFallback(
+      raw,
+      CloudRuntimeCleanupListSchema,
+      { nodes: [] },
+      { endpoint: "GET /api/cloud-runtime/cleanup" },
+    );
+    return parsed.nodes;
+  }
+
+  async retryCloudRuntimeCleanup(nodeId: string): Promise<CloudRuntimeNode> {
+    const res = await this.fetchRaw("/api/cloud-runtime/cleanup/retry", {
+      method: "POST",
+      body: JSON.stringify({ id: nodeId }),
+      extraHeaders: { "Content-Type": "application/json" },
+    });
+    const raw = (await res.json()) as unknown;
+    return parseWithFallback(raw, CloudRuntimeNodeSchema, EMPTY_CLOUD_RUNTIME_NODE, {
+      endpoint: "POST /api/cloud-runtime/cleanup/retry",
+    });
+  }
+
+  async getDefaultCloudRuntime(): Promise<string> {
+    const raw = await this.fetch<unknown>("/api/cloud-runtime/default-runtime");
+    const parsed = parseWithFallback(raw, CloudRuntimeDefaultSchema, { node_id: "" }, {
+      endpoint: "GET /api/cloud-runtime/default-runtime",
+    });
+    return parsed.node_id;
+  }
+
+  async setDefaultCloudRuntime(nodeId: string): Promise<void> {
+    await this.fetchRaw("/api/cloud-runtime/default-runtime", {
+      method: "PUT",
+      body: JSON.stringify({ node_id: nodeId }),
       extraHeaders: { "Content-Type": "application/json" },
     });
   }
